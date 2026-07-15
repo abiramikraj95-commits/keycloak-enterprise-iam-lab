@@ -1,0 +1,20 @@
+FROM ubuntu:24.04
+
+RUN apt update && \
+    apt install -y apache2 libapache2-mod-auth-openidc && \
+    a2enmod proxy proxy_http headers ssl auth_openidc rewrite
+
+# Copy the self-signed certificates into the image
+COPY apache-selfsigned.crt /etc/ssl/certs/apache-selfsigned.crt
+COPY apache-selfsigned.key /etc/ssl/private/apache-selfsigned.key
+
+# Copy your configuration file
+COPY sites-available/iamapp.conf /etc/apache2/sites-available/
+
+# Disable default sites and enable your custom config
+RUN a2dissite 000-default.conf && a2ensite iamapp
+
+# Expose both HTTP and HTTPS ports
+EXPOSE 80 443
+
+CMD ["apache2ctl", "-D", "FOREGROUND"]

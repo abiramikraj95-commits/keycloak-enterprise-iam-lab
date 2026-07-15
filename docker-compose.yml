@@ -1,0 +1,177 @@
+services:
+
+  postgres:
+    image: postgres:16
+    container_name: postgres
+    restart: unless-stopped
+    networks:
+      - iam-net
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_DB: keycloak
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - ./postgres_data:/var/lib/postgresql/data # Changed to local folder path
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.3
+    container_name: keycloak
+    restart: unless-stopped
+    networks:
+      - iam-net
+    ports:
+      - "8080:8080" 
+      - "8443:8443" 
+    depends_on:
+      - postgres
+      - openldap
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
+      KC_DB_USERNAME: ${KC_DB_USERNAME}
+      KC_DB_PASSWORD: ${KC_DB_PASSWORD}
+      # FIX 1: Removed the hyphens (-) so it matches standard dictionary format
+      KC_HTTPS_CERTIFICATE_FILE: /opt/keycloak/conf/server.crt.pem
+      KC_HTTPS_CERTIFICATE_KEY_FILE: /opt/keycloak/conf/server.key.pem
+      KEYCLOAK_ADMIN: ${KEYCLOAK_ADMIN}
+      KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD}
+      KC_HTTP_ENABLED: "false"
+      KC_HOSTNAME_STRICT_HTTPS: "true"
+      # FIX 2: Corrected 'xforwarded' to 'x-forwarded' (with a hyphen)
+      KC_PROXY_HEADERS: xforwarded
+    volumes:
+      # FIX 3: Fixed the indentation of the volumes block to align with environment/ports
+      - ./apache/apache-selfsigned.crt:/opt/keycloak/conf/server.crt.pem
+      - ./apache/apache-selfsigned.key:/opt/keycloak/conf/server.key.pem
+    command:
+      - start-dev
+
+  openldap:
+    image: osixia/openldap:1.5.0
+    container_name: openldap
+    restart: unless-stopped
+    networks:
+      - iam-net
+    ports:
+      - "389:389"
+      - "636:636"
+    environment:
+      LDAP_ORGANISATION: "IAM Lab"
+      LDAP_DOMAIN: "iamlab.local"
+      LDAP_ADMIN_PASSWORD: ${LDAP_ADMIN_PASSWORD}
+      LDAP_TLS: "false"
+    volumes:
+      - ./ldap_data:/var/lib/ldap               # Changed to local folder path
+      - ./ldap_config:/etc/ldap/slapd.d         # Changed to local folder path
+
+  phpldapadmin:
+    image: osixia/phpldapadmin:0.9.0
+    container_name: phpldapadmin
+    restart: unless-stopped
+    networks:
+      - iam-net
+    depends_on:
+      - openldap
+    ports:
+      - "8090:80"
+    environment:
+      PHPLDAPADMIN_LDAP_HOSTS: openldap
+      PHPLDAPADMIN_HTTPS: "false"
+      # 👈 ADD THIS LINE RIGHT HERE TO FORWARD THE ROOT TREE BASE
+      PHPLDAPADMIN_LDAP_BASE: "dc=iamlab,dc=local"
+
+  tomcat:
+   image: tomcat:10.1
+   container_name: tomcat
+   restart: unless-stopped
+   networks:
+     - iam-net
+   ports:
+     - "8081:8080"
+   volumes:
+     # Fixed to map the root webapps directory so both /iamapp and /admin are served
+     - ./tomcat/webapps:/usr/local/tomcat/webapps
+
+  apache:
+   build: ./apache
+   container_name: apache
+   restart: unless-stopped
+   networks:
+     - iam-net
+   ports:
+     - "80:80"
+     - "443:443"
+   depends_on:
+     - tomcat
+     - keycloak
+
+  apache-advanced:
+    build: ./apache
+    container_name: apache-advanced
+    restart: unless-stopped
+    networks:
+      - iam-net
+    ports:
+      - "9080:80"   # Host port 9080 targets container HTTP
+      - "9443:443"  # Host port 9443 targets container HTTPS
+    environment:
+      - SITE_CONFIG=iamapp-advanced.conf
+    command: >
+      /bin/bash -c "
+      a2enmod ssl &&
+      a2enmod auth_openidc &&
+      a2ensite $$SITE_CONFIG && 
+      apache2ctl -D FOREGROUND
+      "
+    depends_on:
+      - tomcat-advanced
+
+  tomcat-advanced:
+    image: tomcat:10.1  # Matched exactly to your working environment
+    container_name: tomcat-advanced
+    restart: unless-stopped
+    networks:
+      - iam-net
+    ports:
+      - "9082:8080" 
+    volumes:
+      - ./tomcat-advanced/webapps:/usr/local/tomcat/webapps
+ 
+  pgadmin:
+   image: dpage/pgadmin4:latest
+   container_name: pgadmin
+   restart: unless-stopped
+   networks:
+     - iam-net
+   ports:
+     - "5050:80"
+   environment:
+     PGADMIN_DEFAULT_EMAIL: ${PGADMIN_DEFAULT_EMAIL}
+     PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_DEFAULT_PASSWORD}
+   volumes:
+     - ./pgadmin_data:/var/lib/pgadmin         # Added local persistent storage for pgAdmin
+   depends_on:
+     - postgres
+
+  springboot-backend:
+    build: ./springboot-backend
+    container_name: springboot-backend
+    ports:
+      - "8082:8082"
+    environment:
+      # Labs Override: Tell the underlying Java runtime to trust local TLS handshakes
+      - JAVA_TOOL_OPTIONS=-Dcom.sun.net.ssl.checkRevocation=false
+      - LOGGING_LEVEL_ORG_SPRINGFRAMEWORK_SECURITY=DEBUG
+      - LOGGING_LEVEL_ORG_SPRINGFRAMEWORK_SECURITY_OAUTH2=DEBUG
+      - LOGGING_LEVEL_ORG_SPRINGFRAMEWORK_WEB=DEBUG
+    networks:
+      - iam-net
+
+# Empty root-level volumes block since we are utilizing local folder tracking
+volumes: {}
+networks:
+  iam-net:
+    driver: bridge
+

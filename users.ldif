@@ -1,0 +1,48 @@
+dn: uid=abiramikanagaraj,ou=users,dc=iamlab,dc=local
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: abiramikanagaraj
+cn: Abirami Kanagaraj
+sn: Kanagaraj
+givenName: Abirami
+mail: abiramikanagaraj@iam.com
+userPassword: 
+
+dn: uid=kanagarajvelusamy,ou=users,dc=iamlab,dc=local
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: kanagarajvelusamy
+cn: Kanagaraj Velusamy
+sn: Kanagaraj
+givenName: Kanagaraj
+mail: kanagarajvelusamy@iam.com
+userPassword: 
+
+
+dn: uid=ragulnataraj,ou=users,dc=iamlab,dc=local
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: Ragul
+cn: Ragul Nataraj
+sn: Nataraj
+givenName: Ragul
+mail: ragulnataraj@iam.com
+userPassword: 
+
+dn: uid=ezhilyuhan,ou=users,dc=iamlab,dc=local
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: EzhilYuhan
+cn: Ezhil Yuhan
+sn: Yuhan
+givenName: Ezhil
+mail: ezhilyuhan@iam.com
+userPassword: 

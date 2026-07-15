@@ -1,0 +1,23 @@
+FROM ubuntu:24.04
+
+RUN apt update && \
+    apt install -y apache2 libapache2-mod-auth-openidc && \
+    a2enmod proxy proxy_http headers ssl auth_openidc rewrite
+
+# Copy the self-signed certificates into the image
+COPY apache-selfsigned.crt /etc/ssl/certs/apache-selfsigned.crt
+COPY apache-selfsigned.key /etc/ssl/private/apache-selfsigned.key
+
+# Copy ALL configuration files from your local sites-available directory
+COPY sites-available/ /etc/apache2/sites-available/
+
+# Disable default site
+RUN a2dissite 000-default.conf
+
+# Note: We won't run 'a2ensite' globally here anymore because 
+# container A needs 'iamapp' and container B needs 'iamapp-advanced'.
+# We will handle enabling them dynamically via the CMD or entrypoint.
+
+EXPOSE 80 443
+
+CMD ["/bin/bash", "-c", "a2ensite $SITE_CONFIG && apache2ctl -D FOREGROUND"]

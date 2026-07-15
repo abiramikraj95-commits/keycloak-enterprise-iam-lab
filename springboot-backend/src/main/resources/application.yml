@@ -1,0 +1,39 @@
+server:
+  port: 8082
+
+spring:
+  application:
+    name: spring-keycloak-gate
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: https://keycloak:8443/realms/MyLab
+          jwk-set-uri: http://keycloak:8080/realms/MyLab/protocol/openid-connect/certs
+
+logging:
+  level:
+    org.springframework.security: DEBUG
+    org.springframework.security.oauth2: DEBUG
+    org.springframework.web: DEBUG
+
+---
+spring:
+  config:
+    activate:
+      on-profile: standalone
+  security:
+    oauth2:
+      client:
+        registration:
+          keycloak:
+            client-id: apache-client
+            client-secret: sDk4YQtJWRtbnro3hrX6psYVar5Cy3dk
+            authorization-grant-type: authorization_code
+            scope: openid, profile, email
+        provider:
+          keycloak:
+            issuer-uri: https://keycloak:8443/realms/MyLab
+      resourceserver:
+        jwt:
+          issuer-uri: https://keycloak:8443/realms/MyLab

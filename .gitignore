@@ -1,0 +1,22 @@
+# Environment
+.env
+
+# Docker persistent data
+postgres_data/
+ldap_data/
+ldap_config/
+pgadmin_data/
+
+# Logs
+*.log
+
+# IDE
+.vscode/
+.idea/
+
+# Java
+target/
+*.class
+
+# Private keys
+apache/*.key
